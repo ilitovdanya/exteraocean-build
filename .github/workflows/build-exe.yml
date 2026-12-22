@@ -1,0 +1,399 @@
+name: Build ExteraOcean Desktop
+
+# Two jobs, because building the libraries (Qt, WebRTC, FFmpeg...) from source
+# can take most of a job's 6-hour limit. The libraries job saves what it built
+# even when it runs out of time, so re-running the workflow continues from there.
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_ip:
+        description: 'MTProto server IP baked into the app'
+        type: string
+        default: '2.26.197.86'
+  push:
+    branches: [main]
+    paths: ['patch/**', 'installer/**', '.github/workflows/build-exe.yml']
+
+concurrency:
+  group: exe-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UPSTREAM_REPO: https://github.com/telegramdesktop/tdesktop.git
+  UPSTREAM_SHA: f985723b552b30fe1c17d377d57f44e61a15a8c4
+  APP_VERSION: 7.3.3
+  API_LAYER: '232'
+  OG_SERVER_IP: ${{ inputs.server_ip || '2.26.197.86' }}
+  # Telegram Desktop's open CI credentials; the server reads 611335 as TDesktop.
+  API_ID: '611335'
+  API_HASH: d524b414d21f4d37f08684c1df41ac9c
+
+jobs:
+  libs:
+    name: Libraries
+    runs-on: windows-latest
+    timeout-minutes: 355
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Prepare directories
+        run: |
+          rem C: has about 30 GB free on the runner and D: about 150 GB; the 7.3.1 libraries (Qt 6.11 in
+          rem Debug and RelWithDebInfo, Rust, WebRTC) fill C:, so the whole tree lives on D:.
+          mkdir D:\TBuild\Libraries
+          mklink /J %userprofile%\TBuild D:\TBuild || exit /b 1
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - uses: actions/checkout@v4
+        with:
+          path: exteraocean
+
+      - name: Clone source
+        run: |
+          git config --global core.longpaths true
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          git init -q %TBUILD%\tdesktop
+          cd /d %TBUILD%\tdesktop
+          git remote add origin %UPSTREAM_REPO%
+          git fetch -q --depth 1 origin %UPSTREAM_SHA% || exit /b 1
+          git checkout -q FETCH_HEAD || exit /b 1
+          git submodule update --init --recursive --depth 1 --jobs 8 || git submodule update --init --recursive --jobs 8 || exit /b 1
+
+      - name: Cache key and MSVC tweaks
+        shell: bash
+        run: |
+          DOC="$TBUILD/tdesktop/docs/building-win.md"
+          SDK="$(grep "SDK version" "$DOC" | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+          KEY="$( (sha256sum "$TBUILD/tdesktop/Telegram/build/prepare/prepare.py" | awk '{print $1}'; echo "$SDK") | sha256sum | awk '{print $1}')"
+          echo "CACHE_KEY=$KEY" >> $GITHUB_ENV
+          echo "SDK=$SDK CACHE_KEY=$KEY"; nproc; df -h /c /d || true
+
+      - name: ATL for the 14.44 toolset
+        # The runner image ships ATL only for its newest toolset; breakpad needs it for 14.44.
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -property installationPath
+          $p = Start-Process "$installer\vs_installer.exe" -Wait -PassThru -ArgumentList `
+            'modify', '--installPath', "`"$vs`"", `
+            '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL', `
+            '--quiet', '--norestart', '--nocache'
+          "vs_installer exit code: $($p.ExitCode)"
+          Get-ChildItem "$vs\VC\Tools\MSVC" -Directory | ForEach-Object {
+            "$($_.Name): atlbase.h=" + (Test-Path "$($_.FullName)\atlmfc\include\atlbase.h") }
+          $ok = Get-ChildItem "$vs\VC\Tools\MSVC" -Directory -Filter '14.44.*' |
+            Where-Object { Test-Path "$($_.FullName)\atlmfc\include\atlbase.h" }
+          if (-not $ok) { Write-Error "ATL for 14.44 is not installed"; exit 1 }
+
+      - uses: Eden-CI/msvc-dev-cmd@1bd71f95d6f3d1b2b3395b335cc63bcdc90cf223
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: NuGet sources
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: Restore ThirdParty
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: thirdparty-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            thirdparty-${{ env.CACHE_KEY }}-
+            thirdparty-
+
+      - name: Restore libraries
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\*
+            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: libs-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            libs-${{ env.CACHE_KEY }}-
+            libs-
+
+      - name: Restore Qt
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: qt-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            qt-${{ env.CACHE_KEY }}-
+            qt-
+
+      - name: Rebuild stages the old prune stripped
+        # The generated wallet engine binding (a .cpp) and the Rust sources were deleted by the prune
+        # while their stage keys stayed, so CMake found no wallet_engine.cpp. Rebuild just those stages.
+        shell: bash
+        run: |
+          if [ -d "$LibrariesPath/tdesktop_rust" ] && [ ! -f "$LibrariesPath/tdesktop_rust/out/src/wallet_engine/wallet_engine.cpp" ]; then
+            rm -f "$LibrariesPath/cache_keys/tlottie" "$LibrariesPath/cache_keys/wallet-engine" "$LibrariesPath/cache_keys/tdesktop_rust"
+            echo "wallet engine binding missing: rebuilding tlottie, wallet-engine, tdesktop_rust"
+          fi
+
+      - name: Remember finished stages
+        id: before
+        shell: bash
+        run: echo "keys=$(find "$LibrariesPath/cache_keys" "$TBUILD/ThirdParty/cache_keys" -type f -exec sha1sum {} + 2>/dev/null | sort | sha1sum | cut -c1-40)" >> $GITHUB_OUTPUT
+
+      - name: Build libraries
+        id: prep
+        continue-on-error: true
+        timeout-minutes: 300
+        run: call %TBUILD%\tdesktop\Telegram\build\prepare\win.bat silent
+
+      - name: Anything built?
+        id: after
+        if: always()
+        shell: bash
+        run: |
+          now="$(find "$LibrariesPath/cache_keys" "$TBUILD/ThirdParty/cache_keys" -type f -exec sha1sum {} + 2>/dev/null | sort | sha1sum | cut -c1-40)"
+          echo "changed=$([ "$now" != "${{ steps.before.outputs.keys }}" ] && echo true || echo false)" >> $GITHUB_OUTPUT
+
+      - name: Drop build leftovers
+        if: always() && steps.after.outputs.changed == 'true'
+        shell: bash
+        run: find $LibrariesPath '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/tdesktop_rust/out/*' -o -path '*/tlottie/*' -o -path '*/wallet-engine/*' ')' -type f ')' -o -empty ')' -delete; du -sh "$LibrariesPath" "$TBUILD/ThirdParty" || true
+
+      - name: Save ThirdParty
+        if: always() && steps.after.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: thirdparty-${{ env.CACHE_KEY }}-${{ github.run_id }}
+
+      - name: Save libraries
+        if: always() && steps.after.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\*
+            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: libs-${{ env.CACHE_KEY }}-${{ github.run_id }}
+
+      - name: Save Qt
+        if: always() && steps.after.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: qt-${{ env.CACHE_KEY }}-${{ github.run_id }}
+
+      - name: Libraries incomplete
+        if: steps.prep.outcome != 'success'
+        run: |
+          echo Libraries are not finished. Progress is saved; run the workflow again to continue.
+          exit /b 1
+
+  app:
+    name: ExteraOcean.exe
+    needs: libs
+    runs-on: windows-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      # The MSVC precompiled headers of Telegram.vcxproj ran out of virtual memory (C3859/C1076) with the
+      # runner's default page file.
+      - name: Bigger page file
+        uses: al-cheb/configure-pagefile-action@v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: "D:"
+
+      - name: Prepare directories
+        run: |
+          rem C: has about 30 GB free on the runner and D: about 150 GB; the 7.3.1 libraries (Qt 6.11 in
+          rem Debug and RelWithDebInfo, Rust, WebRTC) fill C:, so the whole tree lives on D:.
+          mkdir D:\TBuild\Libraries
+          mklink /J %userprofile%\TBuild D:\TBuild || exit /b 1
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - uses: actions/checkout@v4
+        with:
+          path: exteraocean
+
+      - name: Clone source
+        run: |
+          git config --global core.longpaths true
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          git init -q %TBUILD%\tdesktop
+          cd /d %TBUILD%\tdesktop
+          git remote add origin %UPSTREAM_REPO%
+          git fetch -q --depth 1 origin %UPSTREAM_SHA% || exit /b 1
+          git checkout -q FETCH_HEAD || exit /b 1
+          git submodule update --init --recursive --depth 1 --jobs 8 || git submodule update --init --recursive --jobs 8 || exit /b 1
+
+      - name: Cache key and MSVC tweaks
+        shell: bash
+        run: |
+          DOC="$TBUILD/tdesktop/docs/building-win.md"
+          SDK="$(grep "SDK version" "$DOC" | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+          KEY="$( (sha256sum "$TBUILD/tdesktop/Telegram/build/prepare/prepare.py" | awk '{print $1}'; echo "$SDK") | sha256sum | awk '{print $1}')"
+          echo "CACHE_KEY=$KEY" >> $GITHUB_ENV
+
+      - name: ATL for the 14.44 toolset
+        # The runner image ships ATL only for its newest toolset; breakpad needs it for 14.44.
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -property installationPath
+          $p = Start-Process "$installer\vs_installer.exe" -Wait -PassThru -ArgumentList `
+            'modify', '--installPath', "`"$vs`"", `
+            '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL', `
+            '--quiet', '--norestart', '--nocache'
+          "vs_installer exit code: $($p.ExitCode)"
+          Get-ChildItem "$vs\VC\Tools\MSVC" -Directory | ForEach-Object {
+            "$($_.Name): atlbase.h=" + (Test-Path "$($_.FullName)\atlmfc\include\atlbase.h") }
+          $ok = Get-ChildItem "$vs\VC\Tools\MSVC" -Directory -Filter '14.44.*' |
+            Where-Object { Test-Path "$($_.FullName)\atlmfc\include\atlbase.h" }
+          if (-not $ok) { Write-Error "ATL for 14.44 is not installed"; exit 1 }
+
+      - uses: Eden-CI/msvc-dev-cmd@1bd71f95d6f3d1b2b3395b335cc63bcdc90cf223
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: NuGet sources
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: Restore ThirdParty
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: thirdparty-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            thirdparty-${{ env.CACHE_KEY }}-
+            thirdparty-
+          fail-on-cache-miss: true
+
+      - name: Restore libraries
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\*
+            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: libs-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            libs-${{ env.CACHE_KEY }}-
+            libs-
+          fail-on-cache-miss: true
+
+      - name: Restore Qt
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: qt-${{ env.CACHE_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            qt-${{ env.CACHE_KEY }}-
+            qt-
+          fail-on-cache-miss: true
+
+      - name: Check libraries
+        run: call %TBUILD%\tdesktop\Telegram\build\prepare\win.bat silent
+
+      - name: Apply ExteraOcean patches
+        run: python exteraocean\patch\apply.py %TBUILD%\tdesktop
+
+      - name: Verify protocol and server
+        run: python exteraocean\patch\verify_build.py %TBUILD%\tdesktop
+
+      - name: Build
+        run: |
+          rem C: has about 30 GB free on the runner and D: about 150 GB: keep the build tree on D:.
+          mkdir D:\tdout
+          mklink /J %TBUILD%\tdesktop\out D:\tdout || exit /b 1
+          cd /d %TBUILD%\tdesktop\Telegram
+          call configure.bat x64 ^
+            -D TDESKTOP_API_ID=%API_ID% ^
+            -D TDESKTOP_API_HASH=%API_HASH% ^
+            -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          if errorlevel 1 exit /b 1
+          cmake --build ..\out --config Release --parallel 2
+          if errorlevel 1 exit /b 1
+          dir ..\out\Release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "$env:TBUILD\tdesktop\out\Release"
+          $dist = "$env:GITHUB_WORKSPACE\dist"
+          $app = "$dist\ExteraOcean"
+          New-Item -ItemType Directory -Force $app | Out-Null
+          Copy-Item "$env:TBUILD\tdesktop\oceangram-build.json" "$dist\oceangram-build.json"
+          Copy-Item "$out\Telegram.exe" "$app\ExteraOcean.exe"
+          if (Test-Path "$out\modules") { Copy-Item "$out\modules" "$app\modules" -Recurse }
+
+          # Python for plugins: embeddable CPython 3.11 (the Android app's version) and the plugin host.
+          $py = "$app\python"
+          $pyZip = "$env:RUNNER_TEMP\python-embed.zip"
+          Invoke-WebRequest "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip" -OutFile $pyZip
+          if ((Get-FileHash $pyZip -Algorithm SHA256).Hash -ne "009D6BF7E3B2DDCA3D784FA09F90FE54336D5B60F0E0F305C37F400BF83CFD3B") { throw "python embed: checksum mismatch" }
+          Expand-Archive $pyZip -DestinationPath $py
+          Set-Content -Path "$py\python311._pth" -Value @("python311.zip", ".", "exteraocean") -Encoding ascii
+          Copy-Item "exteraocean\patch\plugins" "$py\exteraocean" -Recurse
+          Get-ChildItem "$py\exteraocean" -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+          '{"rid":1,"cmd":"list"}' | & "$py\python.exe" -B -X utf8 "$py\exteraocean\host.py" "$env:RUNNER_TEMP\plugins-smoke"
+          if ($LASTEXITCODE -ne 0) { throw "plugin host smoke test failed" }
+          New-Item -ItemType Directory -Force "$app\docs" | Out-Null
+          Copy-Item "exteraocean\patch\docs\plugins.html" "$app\docs\plugins.html"
+          Get-ChildItem $app -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+          (Get-Item "$app\ExteraOcean.exe").VersionInfo | Format-List ProductName, FileDescription, ProductVersion
+
+          Compress-Archive -Path $app -DestinationPath "$dist\ExteraOcean-$env:APP_VERSION-portable.zip"
+
+          choco install innosetup --no-progress -y | Out-Null
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc /Qp "/DAppVersion=$env:APP_VERSION" "/DReleasePath=$app" `
+            "/DIconFile=$env:TBUILD\tdesktop\Telegram\Resources\art\icon256.ico" `
+            "/O$dist" exteraocean\installer\exteraocean.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem $dist -File | ForEach-Object { "{0}  {1:N1} MB  {2}" -f $_.Name, ($_.Length / 1MB), (Get-FileHash $_.FullName).Hash }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExteraOcean-${{ env.APP_VERSION }}-windows
+          path: |
+            dist\ExteraOcean-Setup-*.exe
+            dist\ExteraOcean-*-portable.zip
+            dist\oceangram-build.json
+          retention-days: 30
+          compression-level: 0

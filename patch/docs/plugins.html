@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Плагины ExteraOcean Desktop — документация</title>
+<style>
+:root {
+  --bg: #ffffff; --side: #f6f7f9; --fg: #1c1d21; --sub: #6b7280; --line: #e6e8ec;
+  --accent: #2a9ef1; --accent2: #665fff; --code: #f3f5f8; --codefg: #24292f;
+  --ok: #2fb86b; --no: #e5484d; --warn: #f5a524; --card: #fafbfc;
+  --kw: #c2185b; --str: #2e7d32; --com: #8a8f98; --fn: #5b4ccf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181c; --side: #1d1f24; --fg: #e8eaed; --sub: #9aa0a8; --line: #2b2e35;
+    --accent: #5cb8ff; --accent2: #8c86ff; --code: #22252b; --codefg: #e1e4e8;
+    --card: #1f2126; --kw: #ff7ab2; --str: #8fd98f; --com: #7d838c; --fn: #b4a9ff;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.65 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.layout { display: flex; min-height: 100vh; }
+nav { width: 270px; flex: none; background: var(--side); border-right: 1px solid var(--line);
+  position: sticky; top: 0; height: 100vh; overflow: auto; padding: 26px 18px; }
+.brand { display: flex; align-items: center; gap: 12px; margin: 0 6px 24px; }
+.logo { width: 42px; height: 42px; border-radius: 13px; flex: none;
+  background: linear-gradient(135deg, #72d5fd, #665fff); display: grid; place-items: center;
+  box-shadow: 0 6px 18px rgba(102,95,255,.28); }
+.brand b { display: block; font-size: 15px; line-height: 1.2; }
+.brand span { font-size: 12.5px; color: var(--sub); }
+nav a { display: block; color: var(--fg); padding: 6px 10px; border-radius: 9px; font-size: 14px; }
+nav a:hover { background: var(--line); text-decoration: none; }
+nav .group { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--sub);
+  margin: 18px 10px 6px; font-weight: 600; }
+main { flex: 1; min-width: 0; padding: 44px 56px 90px; max-width: 980px; }
+h1 { font-size: 34px; line-height: 1.2; margin: 0 0 10px; letter-spacing: -.01em; }
+.lead { font-size: 17px; color: var(--sub); margin: 0 0 28px; }
+h2 { font-size: 24px; margin: 52px 0 12px; padding-top: 6px; letter-spacing: -.005em; }
+h3 { font-size: 17.5px; margin: 30px 0 8px; }
+p, li { max-width: 760px; }
+code { font: 13.5px/1.5 "Cascadia Code", Consolas, "SF Mono", monospace; background: var(--code);
+  padding: 1.5px 6px; border-radius: 6px; }
+pre { background: var(--code); color: var(--codefg); border-radius: 14px; padding: 18px 20px;
+  overflow: auto; border: 1px solid var(--line); margin: 14px 0 20px; }
+pre code { background: none; padding: 0; font-size: 13.5px; }
+.kw { color: var(--kw); } .str { color: var(--str); } .com { color: var(--com); font-style: italic; }
+.fn { color: var(--fn); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 18px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.card b { display: block; margin-bottom: 4px; }
+.card span { color: var(--sub); font-size: 14px; }
+.note { border-radius: 14px; padding: 14px 18px; margin: 16px 0; border: 1px solid var(--line);
+  background: var(--card); border-left: 4px solid var(--accent); }
+.note.warn { border-left-color: var(--warn); }
+.note.no { border-left-color: var(--no); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; margin: 14px 0 22px;
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--side); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+.yes { color: var(--ok); font-weight: 600; } .nope { color: var(--no); font-weight: 600; }
+.part { color: var(--warn); font-weight: 600; }
+.step { display: flex; gap: 14px; margin: 14px 0; }
+.num { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; font-weight: 700; font-size: 14px; background: linear-gradient(135deg, #72d5fd, #665fff); }
+footer { margin-top: 60px; color: var(--sub); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 18px; }
+@media (max-width: 860px) { nav { display: none; } main { padding: 28px 22px 70px; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" d="M6 8h3.7c-.6-3.1 5.2-3.1 4.6 0H18v3.7c3.1-.6 3.1 5.2 0 4.6V19H6z"/></svg></div>
+    <div><b>Плагины</b><span>ExteraOcean Desktop</span></div>
+  </div>
+  <div class="group">Начало</div>
+  <a href="#intro">Что такое плагин</a>
+  <a href="#quick">Первый плагин за 2 минуты</a>
+  <a href="#meta">Метаданные</a>
+  <a href="#lifecycle">Жизненный цикл</a>
+  <div class="group">Возможности</div>
+  <a href="#send-hook">Перехват отправки</a>
+  <a href="#menu">Пункты в меню сообщения</a>
+  <a href="#settings">Настройки плагина</a>
+  <a href="#bulletins">Уведомления</a>
+  <a href="#send">Отправка сообщений</a>
+  <a href="#clipboard">Буфер обмена</a>
+  <a href="#threads">Фоновые задачи</a>
+  <a href="#storage">Хранение данных</a>
+  <div class="group">Справка</div>
+  <a href="#compat">Отличия от Android</a>
+  <a href="#ids">ID чатов</a>
+  <a href="#debug">Отладка и логи</a>
+  <a href="#install">Установка и распространение</a>
+  <a href="#full">Полный пример</a>
+  <a href="#faq">Частые вопросы</a>
+</nav>
+<main>
+
+<h1>Плагины для ExteraOcean Desktop</h1>
+<p class="lead">Плагины пишут на Python, и это те же файлы <code>.plugin</code>, что и в ExteraOcean для Android. Здесь описано, как написать плагин для ПК и что он может на компьютере.</p>
+
+<div class="cards">
+  <div class="card"><b>🐍 Python 3.11</b><span>Свой Python уже лежит в папке программы, ставить ничего не нужно.</span></div>
+  <div class="card"><b>📱 Тот же SDK</b><span><code>base_plugin</code>, <code>ui.settings</code>, <code>ui.bulletin</code>, <code>client_utils</code>: имена как на Android.</span></div>
+  <div class="card"><b>🛡 Отдельный процесс</b><span>Если плагин упадёт или зависнет, Telegram продолжит работать.</span></div>
+</div>
+
+<h2 id="intro">Что такое плагин</h2>
+<p>Плагин — это один текстовый файл с расширением <code>.plugin</code> в кодировке UTF-8. Внутри обычный код на Python: несколько переменных с описанием (<code>__id__</code>, <code>__name__</code>…) и класс, унаследованный от <code>BasePlugin</code>.</p>
+<p>ExteraOcean запускает плагины в отдельном процессе <code>python\python.exe</code> рядом с <code>ExteraOcean.exe</code>. Программа и плагины обмениваются короткими сообщениями. Поэтому ошибка в плагине не роняет Telegram: она попадает в лог, а в окне «Плагины» у плагина появляется красная плашка с её текстом.</p>
+<div class="note warn"><b>Плагин работает с правами приложения.</b> Он видит текст сообщений, которые вы отправляете, может отправлять сообщения от вашего имени и читать и писать файлы на компьютере. Ставьте только плагины, которым доверяете.</div>
+
+<h2 id="quick">Первый плагин за 2 минуты</h2>
+<div class="step"><div class="num">1</div><div>Создайте файл <code>hello.plugin</code> и вставьте в него код:</div></div>
+<pre><code><span class="kw">from</span> base_plugin <span class="kw">import</span> BasePlugin, HookResult, HookStrategy
+
+__id__ = <span class="str">"hello_world"</span>
+__name__ = <span class="str">"Hello World"</span>
+__description__ = <span class="str">"Добавляет 👋 в конец каждого сообщения"</span>
+__author__ = <span class="str">"@your_username"</span>
+__version__ = <span class="str">"1.0"</span>
+
+
+<span class="kw">class</span> <span class="fn">HelloPlugin</span>(BasePlugin):
+    <span class="kw">def</span> <span class="fn">on_plugin_load</span>(self):
+        self.add_on_send_message_hook()
+
+    <span class="kw">def</span> <span class="fn">on_send_message_hook</span>(self, account, params):
+        params.message = params.message + <span class="str">" 👋"</span>
+        <span class="kw">return</span> HookResult(strategy=HookStrategy.MODIFY, params=params)</code></pre>
+<div class="step"><div class="num">2</div><div>Отправьте файл себе в «Избранное» и нажмите на него. Или откройте <b>Настройки → ExteraOcean → Открыть плагины → Установить</b>.</div></div>
+<div class="step"><div class="num">3</div><div>Напишите кому-нибудь сообщение: в конце появится 👋. Чтобы выключить плагин, нажмите на переключатель в его карточке.</div></div>
+
+<h2 id="meta">Метаданные</h2>
+<p>Переменные в начале файла. Программа читает их, не запуская код, поэтому значения должны быть обычными строками, без вычислений.</p>
+<table>
+<tr><th>Переменная</th><th>Обязательна</th><th>Что это</th></tr>
+<tr><td><code>__id__</code></td><td class="yes">да</td><td>Уникальный идентификатор: латиница, цифры, <code>_</code>, <code>-</code> и <code>.</code>, не длиннее 64 символов. По нему плагин обновляется: если установить файл с тем же <code>__id__</code>, старая версия заменится, а настройки сохранятся.</td></tr>
+<tr><td><code>__name__</code></td><td>нет</td><td>Название в списке плагинов. Если его нет, показывается <code>__id__</code>.</td></tr>
+<tr><td><code>__description__</code></td><td>нет</td><td>Описание в карточке плагина, можно в несколько строк.</td></tr>
+<tr><td><code>__author__</code></td><td>нет</td><td>Автор, например <code>"@username"</code>.</td></tr>
+<tr><td><code>__version__</code></td><td>нет</td><td>Версия, показывается как «v1.0».</td></tr>
+<tr><td><code>__icon__</code>, <code>__min_version__</code>, <code>__sdk_version__</code></td><td>нет</td><td>Читаются ради совместимости с Android. На ПК вместо иконки рисуется цветная плитка с первыми буквами названия.</td></tr>
+</table>
+
+<h2 id="lifecycle">Жизненный цикл</h2>
+<p>В файле должен быть ровно один класс-наследник <code>BasePlugin</code>. Программа создаёт его объект сама.</p>
+<table>
+<tr><th>Метод</th><th>Когда вызывается</th></tr>
+<tr><td><code>on_plugin_load(self)</code></td><td>При запуске ExteraOcean, после установки и при включении плагина. Здесь регистрируют хуки и пункты меню.</td></tr>
+<tr><td><code>on_plugin_unload(self)</code></td><td>При выключении, удалении, обновлении плагина и при выходе из программы. Остановите здесь свои потоки и таймеры.</td></tr>
+<tr><td><code>create_settings(self)</code></td><td>Когда пользователь открывает «Настройки» плагина. Возвращает список элементов (см. <a href="#settings">настройки</a>).</td></tr>
+</table>
+<div class="note">Если в <code>on_plugin_load</code> произойдёт исключение, плагин не запустится, а текст ошибки появится в его карточке. Сам Telegram продолжит работать.</div>
+
+<h2 id="send-hook">Перехват отправки сообщений</h2>
+<p>Самая полезная возможность: плагин видит каждое текстовое сообщение до отправки и может изменить его текст или отменить отправку.</p>
+<pre><code><span class="kw">def</span> <span class="fn">on_plugin_load</span>(self):
+    self.add_on_send_message_hook(priority=0)   <span class="com"># чем больше priority, тем раньше вызов</span>
+
+<span class="kw">def</span> <span class="fn">on_send_message_hook</span>(self, account, params):
+    text = params.message
+    <span class="kw">if</span> text == <span class="str">".ping"</span>:
+        BulletinHelper.show_info(<span class="str">"pong!"</span>)
+        <span class="kw">return</span> HookResult(strategy=HookStrategy.CANCEL)      <span class="com"># не отправлять</span>
+    <span class="kw">if</span> text.startswith(<span class="str">".up "</span>):
+        params.message = text[4:].upper()
+        <span class="kw">return</span> HookResult(strategy=HookStrategy.MODIFY, params=params)
+    <span class="kw">return</span> HookResult()                                    <span class="com"># ничего не менять</span></code></pre>
+<table>
+<tr><th>Стратегия</th><th>Что произойдёт</th></tr>
+<tr><td><code>HookStrategy.DEFAULT</code></td><td>Сообщение уходит как было, следующие плагины тоже его видят.</td></tr>
+<tr><td><code>HookStrategy.MODIFY</code></td><td>Текст заменяется на <code>params.message</code>, следующие плагины получают уже новый текст.</td></tr>
+<tr><td><code>HookStrategy.MODIFY_FINAL</code></td><td>То же, но остальные плагины это сообщение уже не обрабатывают.</td></tr>
+<tr><td><code>HookStrategy.CANCEL</code></td><td>Сообщение не отправляется.</td></tr>
+</table>
+<p>Поля <code>params</code>: <code>message</code> (текст), <code>peer</code> (<a href="#ids">ID чата</a>), <code>replyToMsg</code> (объект с <code>.id</code>, если это ответ, иначе <code>None</code>).</p>
+<div class="note warn">На хук отводится <b>3 секунды</b>. Если плагин не успел ответить, сообщение уйдёт без изменений. Не делайте в хуке сетевых запросов: долгую работу запускайте через <a href="#threads"><code>run_on_queue</code></a>, а результат отправляйте отдельным сообщением.</div>
+<p>Хук вызывается для текстовых сообщений, набранных в поле ввода. Подписи к фото и файлам, стикеры и сообщения, которые отправили сами плагины, через него не проходят.</p>
+
+<h2 id="menu">Пункты в меню сообщения</h2>
+<p>Плагин может добавить свои пункты в меню, которое открывается правым кликом по сообщению.</p>
+<pre><code><span class="kw">from</span> base_plugin <span class="kw">import</span> MenuItemData, MenuItemType
+<span class="kw">from</span> android_utils <span class="kw">import</span> copy_to_clipboard
+
+<span class="kw">def</span> <span class="fn">on_plugin_load</span>(self):
+    self.add_menu_item(MenuItemData(
+        menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+        text=<span class="str">"Скопировать ID"</span>,
+        on_click=self.copy_id,
+        priority=10,
+    ))
+
+<span class="kw">def</span> <span class="fn">copy_id</span>(self, context):
+    msg = context[<span class="str">"message"</span>]
+    copy_to_clipboard(str(msg.getId()))
+    BulletinHelper.show_success(<span class="str">"ID скопирован"</span>)</code></pre>
+<p>В <code>on_click</code> приходит словарь <code>context</code>:</p>
+<table>
+<tr><th>Ключ</th><th>Значение</th></tr>
+<tr><td><code>"dialog_id"</code></td><td>ID чата, в котором сообщение.</td></tr>
+<tr><td><code>"message"</code></td><td>Объект сообщения: <code>getId()</code>, <code>getDialogId()</code>, <code>getFromChatId()</code>, <code>isOut()</code>, а также поля <code>messageText</code>, <code>date</code> (unix-время) и <code>out</code>.</td></tr>
+<tr><td><code>"account"</code></td><td>Всегда <code>0</code>.</td></tr>
+</table>
+<p><code>add_menu_item</code> возвращает id пункта; убрать пункт можно через <code>self.remove_menu_item(id)</code>. На ПК работает только <code>MESSAGE_CONTEXT_MENU</code>. Пункты других типов принимаются, но не показываются.</p>
+
+<h2 id="settings">Настройки плагина</h2>
+<p>Если у плагина есть метод <code>create_settings</code>, в его карточке появляется кнопка «Настройки». Значения сохраняются сами, читать их нужно через <code>self.get_setting(key, default)</code>.</p>
+<pre><code><span class="kw">from</span> ui.settings <span class="kw">import</span> Header, Switch, Input, Selector, Text, Divider
+
+<span class="kw">def</span> <span class="fn">create_settings</span>(self):
+    <span class="kw">return</span> [
+        Header(text=<span class="str">"Основное"</span>),
+        Switch(key=<span class="str">"enabled"</span>, text=<span class="str">"Добавлять подпись"</span>, default=<span class="kw">True</span>,
+               subtext=<span class="str">"В конец каждого сообщения"</span>),
+        Input(key=<span class="str">"sign"</span>, text=<span class="str">"Текст подписи"</span>, default=<span class="str">"— отправлено с ПК"</span>),
+        Selector(key=<span class="str">"style"</span>, text=<span class="str">"Стиль"</span>, default=0,
+                 items=[<span class="str">"Обычный"</span>, <span class="str">"Курсив"</span>, <span class="str">"Жирный"</span>]),
+        Divider(text=<span class="str">"Подпись не добавляется к командам, начинающимся с точки."</span>),
+        Text(text=<span class="str">"Сбросить настройки"</span>, red=<span class="kw">True</span>, on_click=self.reset),
+    ]
+
+<span class="kw">def</span> <span class="fn">reset</span>(self, view):
+    self.set_setting(<span class="str">"sign"</span>, <span class="str">"— отправлено с ПК"</span>)</code></pre>
+<table>
+<tr><th>Элемент</th><th>Как выглядит на ПК</th><th>Поля</th></tr>
+<tr><td><code>Header</code></td><td>Заголовок раздела цвета акцента</td><td><code>text</code></td></tr>
+<tr><td><code>Switch</code></td><td>Строка с переключателем, изменения сохраняются сразу</td><td><code>key, text, default, subtext, on_change(bool)</code></td></tr>
+<tr><td><code>Input</code>, <code>EditText</code></td><td>Поле ввода; значение сохраняется по кнопке «Готово»</td><td><code>key, text / hint, default, subtext, on_change(str)</code></td></tr>
+<tr><td><code>Selector</code></td><td>Заголовок и список радиокнопок; сохраняется индекс</td><td><code>key, text, default, items, on_change(int)</code></td></tr>
+<tr><td><code>Text</code></td><td>Текст; если задан <code>on_click</code>, это кнопка</td><td><code>text, accent, red, on_click(view)</code></td></tr>
+<tr><td><code>Divider</code></td><td>Разделитель, с поясняющим текстом или без</td><td><code>text</code></td></tr>
+<tr><td><code>Custom</code></td><td class="nope">не показывается</td><td>Android View на ПК недоступны</td></tr>
+</table>
+<p>Другие методы для работы с настройками: <code>set_setting(key, value)</code>, <code>get_all_settings()</code>, <code>export_settings()</code>, <code>import_settings(dict)</code>.</p>
+
+<h2 id="bulletins">Уведомления</h2>
+<p>Короткие всплывающие сообщения в окне Telegram:</p>
+<pre><code><span class="kw">from</span> ui.bulletin <span class="kw">import</span> BulletinHelper
+
+BulletinHelper.show_info(<span class="str">"Готово"</span>)
+BulletinHelper.show_success(<span class="str">"Сохранено"</span>)
+BulletinHelper.show_error(<span class="str">"Что-то пошло не так"</span>)
+BulletinHelper.show_two_line(<span class="str">"Заголовок"</span>, <span class="str">"Подзаголовок"</span>)</code></pre>
+<p>Вызовы <code>show_with_button</code>, <code>show_undo</code>, <code>show_copied_to_clipboard</code> и <code>show_link_copied</code> тоже работают: на ПК они показывают текст, но без кнопки. <code>AlertDialogBuilder</code> из <code>ui.alert</code> показывает заголовок и текст в таком же уведомлении.</p>
+
+<h2 id="send">Отправка сообщений</h2>
+<pre><code><span class="kw">from</span> client_utils <span class="kw">import</span> send_message, send_text
+
+send_text(peer_id, <span class="str">"Привет!"</span>)                          <span class="com"># в чат</span>
+send_text(peer_id, <span class="str">"Ответ"</span>, reply_to_msg_id=123)       <span class="com"># ответом на сообщение</span>
+send_message({<span class="str">"peer"</span>: peer_id, <span class="str">"message"</span>: <span class="str">"Текст"</span>})  <span class="com"># как на Android</span></code></pre>
+<p>Сообщение отправляется из текущего аккаунта открытого окна. Хуки отправки других плагинов к нему не применяются, поэтому плагин не зациклится на собственных сообщениях.</p>
+
+<h2 id="clipboard">Буфер обмена</h2>
+<pre><code><span class="kw">from</span> android_utils <span class="kw">import</span> copy_to_clipboard
+copy_to_clipboard(<span class="str">"текст"</span>)</code></pre>
+
+<h2 id="threads">Фоновые задачи</h2>
+<p>Долгую работу (сеть, файлы) выносите в фон, иначе плагин не успеет ответить программе, и она подумает, что он завис.</p>
+<pre><code><span class="kw">from</span> client_utils <span class="kw">import</span> run_on_queue, send_text
+<span class="kw">import</span> urllib.request, json
+
+<span class="kw">def</span> <span class="fn">on_send_message_hook</span>(self, account, params):
+    <span class="kw">if</span> params.message == <span class="str">".btc"</span>:
+        peer = params.peer
+        run_on_queue(<span class="kw">lambda</span>: self.price(peer))
+        <span class="kw">return</span> HookResult(strategy=HookStrategy.CANCEL)
+    <span class="kw">return</span> HookResult()
+
+<span class="kw">def</span> <span class="fn">price</span>(self, peer):
+    url = <span class="str">"https://api.coinbase.com/v2/prices/BTC-USD/spot"</span>
+    data = json.load(urllib.request.urlopen(url, timeout=10))
+    send_text(peer, <span class="str">f"BTC: ${data['data']['amount']}"</span>)</code></pre>
+<p><code>run_on_queue(fn, queue_name, delay)</code> запускает функцию в отдельном потоке, <code>delay</code> задаётся в миллисекундах. <code>run_on_ui_thread(fn, delay)</code> из <code>android_utils</code> на ПК выполняет функцию сразу или с задержкой. Исключения в фоновых функциях не роняют плагин, а пишутся в лог.</p>
+<div class="note">Доступна вся стандартная библиотека Python 3.11: <code>urllib</code>, <code>json</code>, <code>re</code>, <code>sqlite3</code>, <code>threading</code>, <code>datetime</code>, <code>hashlib</code> и остальные модули. Сторонних пакетов (<code>requests</code> и т. п.) нет, а <code>pip</code> недоступен.</div>
+
+<h2 id="storage">Хранение данных</h2>
+<p>Для простых значений подходят <code>get_setting</code> и <code>set_setting</code>, они хранятся в JSON. Если нужен свой файл, кладите его рядом с плагинами:</p>
+<pre><code><span class="kw">import</span> os
+folder = os.path.dirname(__file__)               <span class="com"># …\tdata\plugins</span>
+path = os.path.join(folder, <span class="str">"my_plugin_data.json"</span>)</code></pre>
+<table>
+<tr><th>Что</th><th>Где</th></tr>
+<tr><td>Установленные плагины</td><td><code>tdata\plugins\&lt;id&gt;.plugin</code></td></tr>
+<tr><td>Настройки плагина</td><td><code>tdata\plugins\settings\&lt;id&gt;.json</code></td></tr>
+<tr><td>Какие плагины включены</td><td><code>tdata\plugins\plugins.json</code></td></tr>
+<tr><td>Лог</td><td><code>tdata\plugins\plugins.log</code></td></tr>
+</table>
+<p>Быстро открыть эту папку можно кнопкой «Папка» в окне плагинов.</p>
+
+<h2 id="compat">Отличия от Android</h2>
+<p>Плагин с Android можно ставить на ПК без изменений. То, чего на компьютере нет, тихо пропускается и пишется в лог, поэтому плагин не падает.</p>
+<table>
+<tr><th>Возможность</th><th>ПК</th><th>Примечание</th></tr>
+<tr><td>Метаданные, <code>on_plugin_load</code> / <code>unload</code></td><td class="yes">работает</td><td></td></tr>
+<tr><td><code>on_send_message_hook</code></td><td class="yes">работает</td><td>текстовые сообщения, лимит 3 с</td></tr>
+<tr><td>Настройки (<code>create_settings</code>)</td><td class="yes">работает</td><td>кроме <code>Custom</code></td></tr>
+<tr><td>Меню сообщения</td><td class="yes">работает</td><td>правый клик по сообщению</td></tr>
+<tr><td>Уведомления, буфер обмена, <code>send_message</code></td><td class="yes">работает</td><td></td></tr>
+<tr><td>Меню в боковой панели, в чате, в профиле</td><td class="part">пропускается</td><td>пункты не показываются</td></tr>
+<tr><td><code>add_hook</code> (запросы и апдейты MTProto)</td><td class="nope">нет</td><td>вызов игнорируется</td></tr>
+<tr><td><code>hook_method</code>, <code>find_class</code> (Java)</td><td class="nope">нет</td><td>на ПК нет Java; возвращают <code>None</code></td></tr>
+<tr><td><code>send_request</code>, <code>get_messages_controller</code></td><td class="nope">нет</td><td>возвращают <code>None</code></td></tr>
+<tr><td><code>on_app_event</code></td><td class="nope">не вызывается</td><td></td></tr>
+</table>
+<p>Если плагин должен работать и там, и там, проверяйте результат: <code>if find_class("...") is None: ...</code>.</p>
+
+<h2 id="ids">ID чатов</h2>
+<p>ID чатов (<code>peer</code>, <code>dialog_id</code>) устроены как на Android:</p>
+<table>
+<tr><th>Чат</th><th>ID</th></tr>
+<tr><td>Пользователь, бот</td><td>положительный: <code>123456789</code></td></tr>
+<tr><td>Обычная группа</td><td>отрицательный: <code>-123456</code></td></tr>
+<tr><td>Канал, супергруппа</td><td><code>-100…</code>: <code>-1001234567890</code></td></tr>
+</table>
+
+<h2 id="debug">Отладка и логи</h2>
+<ul>
+  <li>Всё, что плагин выводит через <code>print()</code> или <code>self.log("...")</code>, попадает в <code>tdata\plugins\plugins.log</code> с датой и временем.</li>
+  <li>Исключения из хуков, кнопок и фоновых задач записываются в лог с полным traceback.</li>
+  <li>Если плагин не загрузился, ошибка видна прямо в его карточке, красным.</li>
+  <li>Чтобы перезагрузить плагин после правки, установите файл заново: настройки сохранятся. Ещё можно выключить и снова включить плагин переключателем.</li>
+  <li>Проверить плагин можно и без Telegram:<br><code>python\python.exe -X utf8 python\exteraocean\host.py C:\temp\test</code><br>и затем вписать в консоль <code>{"rid":1,"cmd":"list"}</code>.</li>
+</ul>
+
+<h2 id="install">Установка и распространение</h2>
+<ul>
+  <li><b>Из чата:</b> нажмите на файл <code>.plugin</code>. Появится окно с названием, версией, автором и кнопкой «Установить».</li>
+  <li><b>С диска:</b> Настройки → ExteraOcean → Открыть плагины → «Установить».</li>
+  <li><b>Обновление:</b> установите файл с тем же <code>__id__</code>, и он заменит старый.</li>
+  <li><b>Удаление:</b> кнопка «Удалить» в карточке плагина.</li>
+  <li>Выключатель «Включить плагины» вверху окна останавливает весь Python-процесс.</li>
+</ul>
+
+<h2 id="full">Полный пример</h2>
+<p>Плагин с командами, настройками и пунктом меню:</p>
+<pre><code><span class="kw">from</span> base_plugin <span class="kw">import</span> BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+<span class="kw">from</span> ui.settings <span class="kw">import</span> Header, Switch, Input
+<span class="kw">from</span> ui.bulletin <span class="kw">import</span> BulletinHelper
+<span class="kw">from</span> android_utils <span class="kw">import</span> copy_to_clipboard
+<span class="kw">from</span> client_utils <span class="kw">import</span> send_text
+<span class="kw">import</span> random
+
+__id__ = <span class="str">"ocean_helper"</span>
+__name__ = <span class="str">"Ocean Helper"</span>
+__description__ = <span class="str">"Команды .dice и .shrug, подпись к сообщениям и копирование текста из меню"</span>
+__author__ = <span class="str">"@exteraocean"</span>
+__version__ = <span class="str">"1.2"</span>
+
+
+<span class="kw">class</span> <span class="fn">OceanHelper</span>(BasePlugin):
+    <span class="kw">def</span> <span class="fn">on_plugin_load</span>(self):
+        self.add_on_send_message_hook()
+        self.add_menu_item(MenuItemData(
+            menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+            text=<span class="str">"Копировать без форматирования"</span>,
+            on_click=self.copy_plain,
+        ))
+        self.log(<span class="str">"loaded"</span>)
+
+    <span class="kw">def</span> <span class="fn">create_settings</span>(self):
+        <span class="kw">return</span> [
+            Header(text=<span class="str">"Подпись"</span>),
+            Switch(key=<span class="str">"sign_on"</span>, text=<span class="str">"Добавлять подпись"</span>, default=<span class="kw">False</span>),
+            Input(key=<span class="str">"sign"</span>, text=<span class="str">"Подпись"</span>, default=<span class="str">"🌊"</span>),
+        ]
+
+    <span class="kw">def</span> <span class="fn">on_send_message_hook</span>(self, account, params):
+        text = params.message.strip()
+        <span class="kw">if</span> text == <span class="str">".dice"</span>:
+            send_text(params.peer, <span class="str">f"🎲 {random.randint(1, 6)}"</span>)
+            <span class="kw">return</span> HookResult(strategy=HookStrategy.CANCEL)
+        <span class="kw">if</span> text == <span class="str">".shrug"</span>:
+            params.message = <span class="str">"¯\\_(ツ)_/¯"</span>
+            <span class="kw">return</span> HookResult(strategy=HookStrategy.MODIFY, params=params)
+        <span class="kw">if</span> self.get_setting(<span class="str">"sign_on"</span>, <span class="kw">False</span>) <span class="kw">and not</span> text.startswith(<span class="str">"."</span>):
+            params.message += <span class="str">"\n"</span> + self.get_setting(<span class="str">"sign"</span>, <span class="str">"🌊"</span>)
+            <span class="kw">return</span> HookResult(strategy=HookStrategy.MODIFY, params=params)
+        <span class="kw">return</span> HookResult()
+
+    <span class="kw">def</span> <span class="fn">copy_plain</span>(self, context):
+        copy_to_clipboard(context[<span class="str">"message"</span>].messageText)
+        BulletinHelper.show_success(<span class="str">"Скопировано"</span>)</code></pre>
+
+<h2 id="faq">Частые вопросы</h2>
+<h3>Плагин с Android установился, но ничего не делает</h3>
+<p>Скорее всего, он работает через <code>hook_method</code> или <code>add_hook</code>, а их на ПК нет (см. <a href="#compat">таблицу</a>). Что именно было пропущено, видно в <code>plugins.log</code>.</p>
+<h3>«Плагины не отвечают»</h3>
+<p>Не найден встроенный Python. Переустановите ExteraOcean: папка <code>python</code> должна лежать рядом с <code>ExteraOcean.exe</code>.</p>
+<h3>Сообщение отправилось без изменений</h3>
+<p>Хук не уложился в 3 секунды или упал с ошибкой. Посмотрите лог и вынесите долгую работу в <code>run_on_queue</code>.</p>
+<h3>Можно ли поставить пакет из pip?</h3>
+<p>Нет, используйте стандартную библиотеку. Небольшой модуль можно положить в <code>tdata\plugins</code> и импортировать его оттуда, предварительно добавив эту папку в <code>sys.path</code>.</p>
+
+<footer>ExteraOcean Desktop · документация по плагинам · SDK совместим с ExteraOcean для Android</footer>
+</main>
+</div>
+</body>
+</html>
