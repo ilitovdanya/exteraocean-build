@@ -75,6 +75,15 @@ jobs:
           echo "CACHE_KEY=$KEY" >> $GITHUB_ENV
           echo "SDK=$SDK CACHE_KEY=$KEY"; nproc; df -h /c /d || true
 
+      - name: Pin yanked serde through wallet-engine's lockfile
+        # serde 1.0.229 is yanked; cargo accepts it only when a Cargo.lock already names it.
+        # Runs after the cache key step so the saved library caches stay usable.
+        shell: bash
+        run: |
+          F="$TBUILD/tdesktop/Telegram/build/prepare/prepare.py"
+          sed -i 's/^\( *\)cargo add --path \.\.\\\\wallet-engine/\1copy ..\\\\wallet-engine\\\\Cargo.lock Cargo.lock\n&/' "$F"
+          grep -A1 'wallet-engine.*Cargo\.lock' "$F" | grep -q 'cargo add' || { echo "serde fix did not apply"; exit 1; }
+
       - name: ATL for the 14.44 toolset
         # The runner image ships ATL only for its newest toolset; breakpad needs it for 14.44.
         shell: pwsh
@@ -258,6 +267,15 @@ jobs:
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
           KEY="$( (sha256sum "$TBUILD/tdesktop/Telegram/build/prepare/prepare.py" | awk '{print $1}'; echo "$SDK") | sha256sum | awk '{print $1}')"
           echo "CACHE_KEY=$KEY" >> $GITHUB_ENV
+
+      - name: Pin yanked serde through wallet-engine's lockfile
+        # serde 1.0.229 is yanked; cargo accepts it only when a Cargo.lock already names it.
+        # Runs after the cache key step so the saved library caches stay usable.
+        shell: bash
+        run: |
+          F="$TBUILD/tdesktop/Telegram/build/prepare/prepare.py"
+          sed -i 's/^\( *\)cargo add --path \.\.\\\\wallet-engine/\1copy ..\\\\wallet-engine\\\\Cargo.lock Cargo.lock\n&/' "$F"
+          grep -A1 'wallet-engine.*Cargo\.lock' "$F" | grep -q 'cargo add' || { echo "serde fix did not apply"; exit 1; }
 
       - name: ATL for the 14.44 toolset
         # The runner image ships ATL only for its newest toolset; breakpad needs it for 14.44.
