@@ -219,5 +219,10 @@ public func stringForMessageTimestampStatus(accountPeerId: EnginePeer.Id, messag
         }
     }
     
+    // MARK: OceanGram
+    if message.attributes.contains(where: { $0 is SGDeletedMessageAttribute }) {
+        dateText = "🗑 \(dateText)"
+    }
+    
     return dateText
 }

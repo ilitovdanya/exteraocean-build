@@ -984,6 +984,14 @@ private func validateBatch(postbox: Postbox, network: Network, transaction: Tran
                                         return .update(StoreMessage(id: currentMessage.id, customStableId: nil, globallyUniqueId: currentMessage.globallyUniqueId, groupingKey: currentMessage.groupingKey, threadId: currentMessage.threadId, timestamp: currentMessage.timestamp, flags: StoreMessageFlags(currentMessage.flags), tags: updatedTags, globalTags: currentMessage.globalTags, localTags: currentMessage.localTags, forwardInfo: storeForwardInfo, authorId: currentMessage.author?.id, text: currentMessage.text, attributes: attributes, media: currentMessage.media))
                                     })
                                 } else {
+                                    // MARK: OceanGram
+                                    var retainPts: Int32?
+                                    if case let .channel(_, channelState) = historyState {
+                                        retainPts = channelState.pts
+                                    }
+                                    if sgRetainDeletedMessages(transaction: transaction, ids: [id], channelPts: retainPts).contains(id) {
+                                        continue
+                                    }
                                     _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])
                                     Logger.shared.log("HistoryValidation", "deleting message \(id) in \(id.peerId)")
                                 }
@@ -1167,6 +1175,10 @@ private func validateReplyThreadBatch(postbox: Postbox, network: Network, transa
                 
                     for id in removedMessageIds {
                         if !validMessageIds.contains(id) {
+                            // MARK: OceanGram
+                            if sgRetainDeletedMessages(transaction: transaction, ids: [id], channelPts: channelPts).contains(id) {
+                                continue
+                            }
                             _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])
                             Logger.shared.log("HistoryValidation", "deleting thread message \(id) in \(id.peerId)")
                         }

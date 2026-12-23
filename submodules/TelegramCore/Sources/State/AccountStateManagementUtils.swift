@@ -4461,7 +4461,10 @@ func replayFinalState(
                         let _ = transaction.addMessages(messages, location: .Random)
                     }
                 }
-            case let .DeleteMessagesWithGlobalIds(ids):
+            case let .DeleteMessagesWithGlobalIds(allIds):
+                // MARK: OceanGram
+                let retainedIds = Set(sgRetainDeletedMessages(transaction: transaction, ids: transaction.messageIdsForGlobalIds(allIds)).map { $0.id })
+                let ids = allIds.filter { !retainedIds.contains($0) }
                 var resourceIds: [MediaResourceId] = []
                 transaction.deleteMessagesWithGlobalIds(ids, forEachMedia: { media in
                     addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
@@ -4470,7 +4473,10 @@ func replayFinalState(
                     let _ = mediaBox.removeCachedResources(Array(Set(resourceIds)), force: true).start()
                 }
                 deletedMessageIds.append(contentsOf: ids.map { .global($0) })
-            case let .DeleteMessages(ids):
+            case let .DeleteMessages(allIds):
+                // MARK: OceanGram
+                let retainedIds = sgRetainDeletedMessages(transaction: transaction, ids: allIds)
+                let ids = allIds.filter { !retainedIds.contains($0) }
                 _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
                     addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
                 })
@@ -4539,6 +4545,12 @@ func replayFinalState(
                             updatedAttributes.removeAll(where: { $0 is FactCheckMessageAttribute })
                             updatedAttributes.append(previousFactCheckAttribute)
                         }
+                    }
+                    
+                    // MARK: OceanGram
+                    if let editHistory = sgUpdatedEditHistory(previousMessage: previousMessage, updatedText: message.text) {
+                        updatedAttributes.removeAll(where: { $0 is SGEditHistoryMessageAttribute })
+                        updatedAttributes.append(editHistory)
                     }
                     
                     if let message = locallyRenderedMessage(message: message, peers: peers) {

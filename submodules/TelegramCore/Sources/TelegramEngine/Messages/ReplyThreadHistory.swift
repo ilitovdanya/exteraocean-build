@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import Postbox
 import SwiftSignalKit
@@ -484,6 +485,10 @@ private class ReplyThreadHistoryContextImpl {
                 |> ignoreValues
                 if revalidate {
                 }
+                // MARK: OceanGram
+                if SGSimpleSettings.shared.ghostHideRead {
+                    return
+                }
                 strongSelf.readDisposable.set(signal.start())
             } else {
                 var signal = strongSelf.account.network.request(Api.functions.messages.readDiscussion(peer: inputPeer, msgId: Int32(clamping: threadId), readMaxId: messageIndex.id.id))
@@ -491,6 +496,10 @@ private class ReplyThreadHistoryContextImpl {
                     return .single(.boolFalse)
                 }
                 |> ignoreValues
+                // MARK: OceanGram
+                if SGSimpleSettings.shared.ghostHideRead {
+                    signal = .complete()
+                }
                 if revalidate {
                     let validateSignal = strongSelf.account.network.request(Api.functions.messages.getDiscussionMessage(peer: inputPeer, msgId: Int32(clamping: threadId)))
                     |> map { result -> (MessageId?, Int) in

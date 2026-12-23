@@ -1,3 +1,4 @@
+import SGSimpleSettings
 import Foundation
 import Postbox
 import TelegramApi
@@ -232,6 +233,10 @@ private func pushPeerReadState(network: Network, postbox: Postbox, stateManager:
             case .idBased:
                 return .single(readState)
             case let .indexBased(maxIncomingReadIndex, _, _, _):
+                // MARK: OceanGram
+                if SGSimpleSettings.shared.ghostHideRead {
+                    return .single(readState)
+                }
                 return network.request(Api.functions.messages.readEncryptedHistory(peer: inputPeer, maxDate: maxIncomingReadIndex.timestamp))
                     |> mapError { _ in
                         return PeerReadStateValidationError.retry
@@ -255,6 +260,10 @@ private func pushPeerReadState(network: Network, postbox: Postbox, stateManager:
                     }
                     |> mapToSignal { _ -> Signal<Void, NoError> in
                         return .complete()
+                    }
+                    // MARK: OceanGram
+                    if SGSimpleSettings.shared.ghostHideRead {
+                        pushSignal = .complete()
                     }
                     if markedUnread {
                         pushSignal = pushSignal
@@ -295,6 +304,10 @@ private func pushPeerReadState(network: Network, postbox: Postbox, stateManager:
                         return .complete()
                     }
 
+                    // MARK: OceanGram
+                    if SGSimpleSettings.shared.ghostHideRead {
+                        pushSignal = .complete()
+                    }
                     if markedUnread {
                         pushSignal = pushSignal
                         |> then(network.request(Api.functions.messages.markDialogUnread(flags: 1 << 0, parentPeer: nil, peer: .inputDialogPeer(.init(peer: inputPeer))))

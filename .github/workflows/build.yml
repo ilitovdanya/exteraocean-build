@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ ios ]
+    branches: [ ios-swift ]
 
   workflow_dispatch:
 
@@ -73,19 +73,19 @@ jobs:
           OUTPUT_PATH="build/artifacts"
           rm -rf "$OUTPUT_PATH"
           mkdir -p "$OUTPUT_PATH"
-          IPA=$(find -L bazel-bin/Telegram -maxdepth 1 -name Telegram.ipa | head -1)
-          [ -n "$IPA" ] || IPA=$(find bazel-out/ -name Telegram.ipa -path '*/bin/Telegram/*' | head -1)
-          cp "$IPA" "$OUTPUT_PATH/OceanGram-iOS-unsigned.ipa"
+          IPA=$(find -L bazel-bin/Telegram -maxdepth 1 -name Swiftgram.ipa | head -1)
+          [ -n "$IPA" ] || IPA=$(find bazel-out/ -name Swiftgram.ipa -path '*/bin/Telegram/*' | head -1)
+          cp "$IPA" "$OUTPUT_PATH/OceanGram-iOS.ipa"
           ls -lh "$OUTPUT_PATH"
 
       - name: Keep the IPA
         uses: actions/upload-artifact@v4
         with:
           name: ipa
-          path: /Users/Shared/telegram-ios/build/artifacts/OceanGram-iOS-unsigned.ipa
+          path: /Users/Shared/telegram-ios/build/artifacts/OceanGram-iOS.ipa
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "ios-$BUILD_NUMBER" /Users/Shared/telegram-ios/build/artifacts/OceanGram-iOS-unsigned.ipa --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OceanGram iOS $APP_VERSION ($BUILD_NUMBER)" --notes "Unsigned IPA. Sign it with Sideloadly or AltStore before installing."
+          gh release create "ios-swift-$BUILD_NUMBER" /Users/Shared/telegram-ios/build/artifacts/OceanGram-iOS.ipa --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OceanGram iOS $APP_VERSION ($BUILD_NUMBER)" --notes "Unsigned IPA. Sign it with Sideloadly or AltStore before installing."
